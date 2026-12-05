@@ -6,6 +6,8 @@ import { AppState, Platform } from 'react-native';
 // Never put the secret (service role) key in the app.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+export const supabaseUrl = url;
+export const supabaseKey = key;
 
 export const isSupabaseConfigured = Boolean(url && key);
 

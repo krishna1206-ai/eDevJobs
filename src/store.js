@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notify } from './confirm';
-import { readFile } from './readFile';
+import { uploadResume } from './uploadResume';
 import { isSupabaseConfigured, RESUME_BUCKET, supabase } from './supabase';
 import { validateCandidate } from './utils';
 
@@ -258,11 +258,7 @@ export function AppProvider({ children }) {
         if (form.resume) {
           const safeName = form.resume.name.replace(/[^\w.-]+/g, '_');
           const path = `${uid}/${jobId}-${Date.now()}-${safeName}`;
-          const body = await readFile(form.resume.uri);
-          const { error: upErr } = await supabase.storage
-            .from(RESUME_BUCKET)
-            .upload(path, body, { contentType: form.resume.mimeType || 'application/pdf' });
-          if (upErr) throw upErr;
+          await uploadResume(path, form.resume);
           resumeFields = { resume_path: path, resume_name: form.resume.name, resume_size: form.resume.size || null };
         }
         const { data, error } = await supabase
