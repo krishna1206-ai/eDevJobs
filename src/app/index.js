@@ -1,12 +1,16 @@
 import { router } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Logo, Tag } from '../components/ui';
 import { isProfileComplete, useApp } from '../store';
 import { colors, radius } from '../theme';
+import { initials } from '../utils';
 
 export default function Welcome() {
   const { profile } = useApp();
+  const name = profile.name.trim();
+  const headline = profile.headline.trim();
+  const skills = profile.skills;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.dark }}>
@@ -16,27 +20,48 @@ export default function Welcome() {
       </SafeAreaView>
 
       <ScrollView contentContainerStyle={s.content}>
-        {/* Sample profile card, in the style of the eDev website */}
+        {/* The visitor's own profile card, in the style of the eDev website. Placeholders until they fill it in. */}
         <View style={s.cardStack}>
           <View style={[s.cardBehind, { top: 0, left: 24, right: 24, backgroundColor: '#FDE3D8' }]} />
           <View style={[s.cardBehind, { top: 12, left: 12, right: 12, backgroundColor: '#F9C6B2' }]} />
-          <View style={s.profileCard}>
+          <Pressable
+            onPress={() => router.push('/onboarding')}
+            accessibilityRole="button"
+            accessibilityLabel={name ? `Your profile, ${name}. Tap to edit` : 'Add your details'}
+            style={s.profileCard}
+          >
             <View style={s.profileHead}>
               <View style={s.avatar}>
-                <AppText style={{ color: colors.tintText, fontWeight: '800', fontSize: 20 }}>AK</AppText>
+                <AppText style={{ color: colors.tintText, fontWeight: '800', fontSize: 20 }}>
+                  {name ? initials(name) : '+'}
+                </AppText>
               </View>
             </View>
             {/* paddingTop leaves room for the half of the photo that hangs below the dark band */}
             <View style={{ paddingTop: 42, paddingHorizontal: 16, paddingBottom: 16, alignItems: 'center', gap: 8 }}>
-              <AppText style={{ fontSize: 18, fontWeight: '800', color: colors.brand, letterSpacing: 0.5 }}>ADITI K</AppText>
-              <AppText style={{ fontSize: 13, fontWeight: '600' }}>React Native Developer</AppText>
+              <AppText
+                numberOfLines={1}
+                style={{ fontSize: 18, fontWeight: '800', color: name ? colors.brand : colors.placeholder, letterSpacing: 0.5 }}
+              >
+                {(name || 'Your name').toUpperCase()}
+              </AppText>
+              <AppText numberOfLines={1} style={{ fontSize: 13, fontWeight: '600', color: headline ? colors.text : colors.placeholder }}>
+                {headline || 'Your headline, e.g. React Native Developer'}
+              </AppText>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
-                <Tag label="React Native" />
-                <Tag label="JavaScript" />
-                <Tag label="Firebase" />
+                {skills.length ? (
+                  <>
+                    {skills.slice(0, 3).map((sk, i) => (
+                      <Tag key={`${i}-${sk}`} label={sk} />
+                    ))}
+                    {skills.length > 3 ? <Tag label={`+${skills.length - 3}`} /> : null}
+                  </>
+                ) : (
+                  <AppText style={{ fontSize: 13, fontWeight: '700', color: colors.primary }}>+ Add your skills</AppText>
+                )}
               </View>
             </View>
-          </View>
+          </Pressable>
         </View>
 
         <AppText style={s.title}>Your next tech career starts here</AppText>
