@@ -32,7 +32,7 @@ const SECTIONS = [
   {
     title: 'Your rights',
     body:
-      'You can view and update your details in the Profile tab, withdraw an application from My applications, ' +
+      'You can view and update your details in the Profile tab, cancel an application from My applications, ' +
       'and delete all your data from Profile › Delete my data. For any other request, contact us at [PRIVACY CONTACT EMAIL].',
   },
   {

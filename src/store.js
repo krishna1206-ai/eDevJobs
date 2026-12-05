@@ -314,7 +314,7 @@ export function AppProvider({ children }) {
         if (app) setApplicantCounts((c) => ({ ...c, [app.jobId]: Math.max(0, (c[app.jobId] || 1) - 1) }));
         const { error } = await supabase.from('applications').delete().eq('id', appId);
         if (error) {
-          fail('Withdrawing the application', error);
+          fail('Cancelling the application', error);
           refresh(userId);
           return;
         }

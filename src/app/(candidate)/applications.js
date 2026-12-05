@@ -45,7 +45,7 @@ export default function Applications() {
   }
 
   async function onWithdraw(app, jobTitle) {
-    const ok = await confirm('Withdraw application?', `Your application for ${jobTitle} will be removed.`, 'Withdraw');
+    const ok = await confirm('Cancel application?', `Your application for ${jobTitle} will be removed and recruiters will no longer see it.`, 'Cancel application', 'Keep it');
     if (ok) withdrawApplication(app.id);
   }
 
@@ -77,7 +77,7 @@ export default function Applications() {
         renderItem={({ item }) => {
           const job = jobs.find((j) => j.id === item.jobId);
           return (
-            // Only the top part opens the job, so the Withdraw button is not nested inside another button.
+            // Only the top part opens the job, so the Cancel button is not nested inside another button.
             <Card style={{ gap: 12 }}>
               <Pressable
                 onPress={job ? () => router.push(`/job/${job.id}`) : undefined}
@@ -99,7 +99,7 @@ export default function Applications() {
               </Pressable>
               {item.status === 'Applied' || item.status === 'Shortlisted' ? (
                 <Button
-                  title="Withdraw application"
+                  title="Cancel application"
                   variant="ghost"
                   onPress={() => onWithdraw(item, job ? job.title : 'this job')}
                   style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
