@@ -101,6 +101,8 @@ export default function Onboarding() {
             </AppText>
           ) : null}
           <Button title="Save & continue" onPress={onContinue} />
+          {/* Lets candidates browse jobs first; the apply form still asks for their details. */}
+          <Button title="Skip for now" variant="ghost" onPress={() => router.replace('/jobs')} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
