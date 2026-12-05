@@ -1,6 +1,6 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Avatar, Button, Card, Chip, StatusBadge, Tag } from '../../../components/ui';
 import { confirm } from '../../../confirm';
@@ -73,8 +73,16 @@ export default function JobApplicants() {
       app={selected}
       onStatus={(st) => setApplicationStatus(selected.id, st)}
       onOpenResume={async () => {
+        // Browsers block tabs opened after a wait, so on web open the tab first and fill it in.
+        const tab = Platform.OS === 'web' ? window.open('', '_blank') : null;
         const url = await openResume(selected);
-        if (url) Linking.openURL(url);
+        if (!url) {
+          if (tab) tab.close();
+        } else if (tab) {
+          tab.location.href = url;
+        } else {
+          Linking.openURL(url);
+        }
       }}
       onBack={wide ? null : () => setSelectedId(null)}
     />

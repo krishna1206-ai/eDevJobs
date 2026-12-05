@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notify } from './confirm';
+import { readFile } from './readFile';
 import { isSupabaseConfigured, RESUME_BUCKET, supabase } from './supabase';
 import { validateCandidate } from './utils';
 
@@ -79,12 +80,6 @@ function fail(action, error) {
   notify('Something went wrong', `${action} failed. Please check your connection and try again.`);
 }
 
-// Reads a picked file (file:// on phones, blob:/data: on web) into bytes for upload.
-async function readFile(uri) {
-  const res = await fetch(uri);
-  return res.arrayBuffer();
-}
-
 export function AppProvider({ children }) {
   const [local, setLocal] = useState({ profile: emptyProfile, savedJobs: [] });
   const [jobs, setJobs] = useState([]);
@@ -142,7 +137,13 @@ export function AppProvider({ children }) {
   // so their applications are tied to them without creating an account.
   const ensureSession = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
-    if (data.session) return data.session.user.id;
+    if (data.session) {
+      // Ask the server too: idle anonymous accounts are cleaned up after 30 days (supabase/cleanup.sql).
+      const { data: check, error: checkErr } = await supabase.auth.getUser();
+      if (check && check.user) return check.user.id;
+      if (checkErr && checkErr.status && checkErr.status < 500) await supabase.auth.signOut({ scope: 'local' });
+      else return data.session.user.id; // Offline or server trouble: keep the saved session.
+    }
     const { data: anon, error } = await supabase.auth.signInAnonymously();
     if (error) throw error;
     return anon.user.id;
