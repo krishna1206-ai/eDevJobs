@@ -8,8 +8,15 @@ import { colors, font, radius } from '../../theme';
 import { timeAgo } from '../../utils';
 
 export default function Jobs() {
-  const { jobs, applications, profile, savedJobs, toggleSaveJob } = useApp();
+  const { jobs, applications, profile, savedJobs, toggleSaveJob, backendError, refresh } = useApp();
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }
   const [filter, setFilter] = useState('All');
 
   const openJobs = useMemo(() => jobs.filter((j) => j.open), [jobs]);
@@ -42,6 +49,8 @@ export default function Jobs() {
       <FlatList
         data={visible}
         keyExtractor={(j) => j.id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
@@ -75,10 +84,15 @@ export default function Jobs() {
         ListEmptyComponent={
           <Card style={{ alignItems: 'center', padding: 24 }}>
             <AppText style={{ fontWeight: '700', fontSize: 16 }}>
-              {filter === 'Saved' && !query ? 'No saved jobs yet' : 'No jobs match your search'}
+              {backendError
+                ? 'Jobs could not be loaded'
+                : filter === 'Saved' && !query
+                  ? 'No saved jobs yet'
+                  : 'No jobs match your search'}
             </AppText>
             <AppText style={{ color: colors.muted, marginTop: 4, textAlign: 'center' }}>
-              {filter === 'Saved' && !query ? 'Tap “Save” on a job to keep it here.' : 'Try another keyword or choose “All”.'}
+              {backendError ||
+                (filter === 'Saved' && !query ? 'Tap “Save” on a job to keep it here.' : 'Try another keyword or choose “All”.')}
             </AppText>
           </Card>
         }

@@ -8,15 +8,21 @@ import { colors } from '../../theme';
 
 export default function AdminLogin() {
   const { adminLogin } = useApp();
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function onLogin() {
-    if (adminLogin(password)) {
+  async function onLogin() {
+    if (busy || !email.trim() || !password) return;
+    setBusy(true);
+    const message = await adminLogin(email, password);
+    setBusy(false);
+    if (message) {
+      setError(message);
+    } else {
       setError('');
       router.replace('/admin');
-    } else {
-      setError('Incorrect password. Please try again.');
     }
   }
 
@@ -34,10 +40,20 @@ export default function AdminLogin() {
 
           <Card style={{ gap: 16 }}>
             <Field
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@company.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              returnKeyType="next"
+            />
+            <Field
               label="Password"
               value={password}
               onChangeText={setPassword}
-              placeholder="Enter admin password"
+              placeholder="Enter your password"
               secureTextEntry
               autoCapitalize="none"
               autoComplete="password"
@@ -45,13 +61,8 @@ export default function AdminLogin() {
               onSubmitEditing={onLogin}
               error={error}
             />
-            <Button title="Log in" onPress={onLogin} disabled={!password} />
+            <Button title={busy ? 'Logging in…' : 'Log in'} onPress={onLogin} disabled={busy || !email.trim() || !password} />
           </Card>
-
-          {/* Demo hint: remove once real accounts are connected */}
-          <AppText style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>
-            Demo password: admin123
-          </AppText>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

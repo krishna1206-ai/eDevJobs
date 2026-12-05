@@ -10,7 +10,7 @@ import { formatDate, formatSize, initials } from '../../../utils';
 
 export default function JobApplicants() {
   const { id } = useLocalSearchParams();
-  const { jobs, applications, toggleJobOpen, setApplicationStatus, deleteJob, adminAuthed } = useApp();
+  const { jobs, applications, toggleJobOpen, setApplicationStatus, deleteJob, openResume, adminAuthed } = useApp();
   const [expanded, setExpanded] = useState(null);
   if (!adminAuthed) return <Redirect href="/admin/login" />;
   const job = jobs.find((j) => j.id === id);
@@ -127,12 +127,14 @@ export default function JobApplicants() {
                       />
                     ) : null}
                     {item.resume ? (
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <AppText style={{ fontSize: 13, color: colors.muted }}>Resume</AppText>
-                        <AppText style={{ fontSize: 13, fontWeight: '600' }}>
-                          {item.resume.name} {item.resume.size ? `(${formatSize(item.resume.size)})` : ''}
-                        </AppText>
-                      </View>
+                      <Contact
+                        label="Resume"
+                        value={`${item.resume.name}${item.resume.size ? ` (${formatSize(item.resume.size)})` : ''}`}
+                        onPress={async () => {
+                          const url = await openResume(item);
+                          if (url) Linking.openURL(url);
+                        }}
+                      />
                     ) : null}
                   </View>
 

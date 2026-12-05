@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, Chip, Field, ResumeBox } from '../../components/ui';
+import { notify } from '../../confirm';
 import { pickResume } from '../../pickResume';
 import { useApp } from '../../store';
 import { colors } from '../../theme';
@@ -30,6 +31,7 @@ export default function Apply() {
     resume: profile.resume,
   });
   const [consent, setConsent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
 
   if (!job) {
@@ -58,18 +60,29 @@ export default function Apply() {
     return Object.keys(e).length === 0;
   }
 
-  function onSubmit() {
-    if (!validate()) return;
-    apply(job.id, {
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      linkedin: form.linkedin.trim(),
-      about: form.about.trim(),
-      skills: splitList(form.skillsText),
-      resume: form.resume,
-    });
-    router.replace({ pathname: '/success', params: { jobId: job.id } });
+  async function onSubmit() {
+    if (submitting || !validate()) return;
+    setSubmitting(true);
+    try {
+      await apply(job.id, {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        linkedin: form.linkedin.trim(),
+        about: form.about.trim(),
+        skills: splitList(form.skillsText),
+        resume: form.resume,
+      });
+      router.replace({ pathname: '/success', params: { jobId: job.id } });
+    } catch (e) {
+      console.warn('Apply failed', e);
+      if (e && e.code === '23505') {
+        notify('Already applied', 'You have already applied for this job. You can track it in My applications.');
+      } else {
+        notify('Could not send your application', 'Please check your connection and try again. If you changed your resume, pick the file again.');
+      }
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -120,7 +133,7 @@ export default function Apply() {
           </Pressable>
           {errors.consent ? <AppText style={{ color: colors.danger, fontSize: 12 }}>{errors.consent}</AppText> : null}
 
-          <Button title="Submit application" onPress={onSubmit} />
+          <Button title={submitting ? 'Sending…' : 'Submit application'} onPress={onSubmit} disabled={submitting} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

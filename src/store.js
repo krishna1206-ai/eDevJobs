@@ -1,14 +1,12 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { makeSeed } from './seed';
+import { notify } from './confirm';
+import { isSupabaseConfigured, RESUME_BUCKET, supabase } from './supabase';
 import { validateCandidate } from './utils';
 
-// Local, on-device data store. Good for a demo; a real release needs a backend
-// so admins see applications from every candidate's phone.
+// Jobs and applications live in Supabase so every recruiter sees every application.
+// The candidate's own profile and saved jobs stay on this device.
 const STORAGE_KEY = 'edevjobs:data:v1';
-
-// Demo-only admin password. Replace with real login (e.g. Firebase Auth) before release.
-export const DEMO_ADMIN_PASSWORD = 'admin123';
 
 export const STATUSES = ['Applied', 'Shortlisted', 'Interview', 'Hired', 'Rejected'];
 
@@ -27,83 +25,268 @@ export const emptyProfile = {
 
 const AppContext = createContext(null);
 
-const newId = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+// Database rows (snake_case) -> the shapes the screens use.
+function toJob(r) {
+  return {
+    id: r.id,
+    title: r.title,
+    category: r.category,
+    type: r.type,
+    location: r.location,
+    address: r.address,
+    experience: r.experience,
+    description: r.description,
+    requirements: r.requirements || [],
+    skills: r.skills || [],
+    open: r.open,
+    postedAt: Date.parse(r.posted_at),
+  };
+}
+
+function toJobRow(job) {
+  return {
+    title: job.title,
+    category: job.category,
+    type: job.type,
+    location: job.location,
+    address: job.address || '',
+    experience: job.experience,
+    description: job.description,
+    requirements: job.requirements,
+    skills: job.skills,
+  };
+}
+
+function toApplication(r, userId) {
+  return {
+    id: r.id,
+    jobId: r.job_id,
+    mine: r.user_id === userId,
+    name: r.name,
+    email: r.email,
+    phone: r.phone,
+    linkedin: r.linkedin,
+    about: r.about,
+    skills: r.skills || [],
+    resume: r.resume_path ? { name: r.resume_name, size: r.resume_size || 0, path: r.resume_path } : null,
+    status: r.status,
+    appliedAt: Date.parse(r.applied_at),
+  };
+}
+
+function fail(action, error) {
+  console.warn(action, error);
+  notify('Something went wrong', `${action} failed. Please check your connection and try again.`);
+}
+
+// Reads a picked file (file:// on phones, blob:/data: on web) into bytes for upload.
+async function readFile(uri) {
+  const res = await fetch(uri);
+  return res.arrayBuffer();
+}
 
 export function AppProvider({ children }) {
-  const [data, setData] = useState(() => ({ ...makeSeed(), profile: emptyProfile, savedJobs: [] }));
-  const [ready, setReady] = useState(false);
-  // Admin session lasts until the app is closed (not saved to storage).
+  const [local, setLocal] = useState({ profile: emptyProfile, savedJobs: [] });
+  const [jobs, setJobs] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [applicantCounts, setApplicantCounts] = useState({});
+  const [userId, setUserId] = useState(null);
   const [adminAuthed, setAdminAuthed] = useState(false);
+  // Without a server there is nothing to wait for.
+  const [ready, setReady] = useState(!isSupabaseConfigured);
+  const [backendError, setBackendError] = useState(
+    isSupabaseConfigured ? '' : 'The app is not connected to its server yet.'
+  );
+  const localLoaded = useRef(false);
 
+  // Profile and saved jobs: load once, then save on every change.
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
         if (!raw) return;
         const saved = JSON.parse(raw);
-        setData((d) => ({ ...d, ...saved, profile: { ...emptyProfile, ...saved.profile }, savedJobs: saved.savedJobs || [] }));
+        setLocal({ profile: { ...emptyProfile, ...saved.profile }, savedJobs: saved.savedJobs || [] });
       })
       .catch(() => {})
-      .finally(() => setReady(true));
+      .finally(() => {
+        localLoaded.current = true;
+      });
   }, []);
 
   useEffect(() => {
-    if (ready) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(() => {});
-  }, [data, ready]);
+    if (localLoaded.current) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(local)).catch(() => {});
+  }, [local]);
+
+  const refresh = useCallback(async (uid) => {
+    if (!supabase) return;
+    const [jobsRes, appsRes, countsRes, adminRes] = await Promise.all([
+      supabase.from('jobs').select('*').order('posted_at', { ascending: false }),
+      supabase.from('applications').select('*').order('applied_at', { ascending: false }),
+      supabase.rpc('job_applicant_counts'),
+      supabase.rpc('is_admin'),
+    ]);
+    const error = jobsRes.error || appsRes.error || countsRes.error || adminRes.error;
+    if (error) {
+      console.warn('Loading data failed', error);
+      setBackendError('Could not load jobs. Please check your connection and try again.');
+      return;
+    }
+    setBackendError('');
+    setJobs(jobsRes.data.map(toJob));
+    setApplications(appsRes.data.map((r) => toApplication(r, uid)));
+    setApplicantCounts(Object.fromEntries(countsRes.data.map((c) => [c.job_id, Number(c.total)])));
+    setAdminAuthed(Boolean(adminRes.data));
+  }, []);
+
+  // Every visitor gets a session: recruiters log in, candidates are signed in anonymously
+  // so their applications are tied to them without creating an account.
+  const ensureSession = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    if (data.session) return data.session.user.id;
+    const { data: anon, error } = await supabase.auth.signInAnonymously();
+    if (error) throw error;
+    return anon.user.id;
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    ensureSession()
+      .then((uid) => {
+        setUserId(uid);
+        return refresh(uid);
+      })
+      .catch((e) => {
+        console.warn('Starting session failed', e);
+        setBackendError('Could not connect to the server. Please try again later.');
+      })
+      .finally(() => setReady(true));
+  }, [ensureSession, refresh]);
 
   const value = useMemo(
     () => ({
-      ...data,
+      ...local,
+      jobs,
+      applications,
+      applicantCounts,
       ready,
       adminAuthed,
+      backendError,
+      refresh: () => refresh(userId),
 
       // Admin
-      adminLogin(password) {
-        const ok = password === DEMO_ADMIN_PASSWORD;
-        if (ok) setAdminAuthed(true);
-        return ok;
+      // Returns an error message, or '' on success.
+      async adminLogin(email, password) {
+        if (!supabase) return 'The app is not connected to its server yet.';
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) return 'Incorrect email or password. Please try again.';
+        const { data: isAdmin } = await supabase.rpc('is_admin');
+        if (!isAdmin) {
+          await supabase.auth.signOut();
+          const uid = await ensureSession();
+          setUserId(uid);
+          await refresh(uid);
+          return 'This account does not have recruiter access.';
+        }
+        setUserId(data.user.id);
+        await refresh(data.user.id);
+        return '';
       },
-      adminLogout() {
+      async adminLogout() {
         setAdminAuthed(false);
+        await supabase.auth.signOut();
+        const uid = await ensureSession();
+        setUserId(uid);
+        await refresh(uid);
       },
-      updateJob(jobId, changes) {
-        setData((d) => ({ ...d, jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, ...changes } : j)) }));
+      async addJob(job) {
+        const { data, error } = await supabase.from('jobs').insert(toJobRow(job)).select().single();
+        if (error) return fail('Posting the job', error);
+        setJobs((js) => [toJob(data), ...js]);
       },
-      deleteJob(jobId) {
-        setData((d) => ({
-          ...d,
-          jobs: d.jobs.filter((j) => j.id !== jobId),
-          applications: d.applications.filter((a) => a.jobId !== jobId),
-          savedJobs: d.savedJobs.filter((id) => id !== jobId),
-        }));
+      async updateJob(jobId, changes) {
+        setJobs((js) => js.map((j) => (j.id === jobId ? { ...j, ...changes } : j)));
+        const { error } = await supabase.from('jobs').update(toJobRow(changes)).eq('id', jobId);
+        if (error) {
+          fail('Saving the job', error);
+          refresh(userId);
+        }
       },
-      addJob(job) {
-        setData((d) => ({
-          ...d,
-          jobs: [{ ...job, id: newId('job'), open: true, postedAt: Date.now() }, ...d.jobs],
-        }));
+      async deleteJob(jobId) {
+        const paths = applications.filter((a) => a.jobId === jobId && a.resume).map((a) => a.resume.path);
+        setJobs((js) => js.filter((j) => j.id !== jobId));
+        setApplications((as) => as.filter((a) => a.jobId !== jobId));
+        const { error } = await supabase.from('jobs').delete().eq('id', jobId);
+        if (error) {
+          fail('Deleting the job', error);
+          refresh(userId);
+          return;
+        }
+        if (paths.length) supabase.storage.from(RESUME_BUCKET).remove(paths);
       },
-      toggleJobOpen(jobId) {
-        setData((d) => ({
-          ...d,
-          jobs: d.jobs.map((j) => (j.id === jobId ? { ...j, open: !j.open } : j)),
-        }));
+      async toggleJobOpen(jobId) {
+        const job = jobs.find((j) => j.id === jobId);
+        if (!job) return;
+        setJobs((js) => js.map((j) => (j.id === jobId ? { ...j, open: !job.open } : j)));
+        const { error } = await supabase.from('jobs').update({ open: !job.open }).eq('id', jobId);
+        if (error) {
+          fail('Updating the job', error);
+          refresh(userId);
+        }
       },
-      setApplicationStatus(appId, status) {
-        setData((d) => ({
-          ...d,
-          applications: d.applications.map((a) => (a.id === appId ? { ...a, status } : a)),
-        }));
+      async setApplicationStatus(appId, status) {
+        setApplications((as) => as.map((a) => (a.id === appId ? { ...a, status } : a)));
+        const { error } = await supabase.from('applications').update({ status }).eq('id', appId);
+        if (error) {
+          fail('Updating the status', error);
+          refresh(userId);
+        }
+      },
+      // Opens an applicant's resume through a link that works for one hour.
+      async openResume(app) {
+        const { data, error } = await supabase.storage.from(RESUME_BUCKET).createSignedUrl(app.resume.path, 3600);
+        if (error) return fail('Opening the resume', error);
+        return data.signedUrl;
       },
 
       // Candidate
-      apply(jobId, form) {
-        setData((d) => ({
+      // Uploads the resume and saves the application. Throws if either step fails.
+      async apply(jobId, form) {
+        if (!supabase) throw new Error('Not connected');
+        const uid = userId || (await ensureSession());
+        let resumeFields = { resume_path: null, resume_name: null, resume_size: null };
+        if (form.resume) {
+          const safeName = form.resume.name.replace(/[^\w.-]+/g, '_');
+          const path = `${uid}/${jobId}-${Date.now()}-${safeName}`;
+          const body = await readFile(form.resume.uri);
+          const { error: upErr } = await supabase.storage
+            .from(RESUME_BUCKET)
+            .upload(path, body, { contentType: form.resume.mimeType || 'application/pdf' });
+          if (upErr) throw upErr;
+          resumeFields = { resume_path: path, resume_name: form.resume.name, resume_size: form.resume.size || null };
+        }
+        const { data, error } = await supabase
+          .from('applications')
+          .insert({
+            job_id: jobId,
+            name: form.name,
+            email: form.email,
+            phone: form.phone,
+            linkedin: form.linkedin,
+            about: form.about,
+            skills: form.skills,
+            ...resumeFields,
+          })
+          .select()
+          .single();
+        if (error) {
+          if (resumeFields.resume_path) supabase.storage.from(RESUME_BUCKET).remove([resumeFields.resume_path]);
+          throw error;
+        }
+        setApplications((as) => [toApplication(data, uid), ...as]);
+        setApplicantCounts((c) => ({ ...c, [jobId]: (c[jobId] || 0) + 1 }));
+        // Remember what they typed so the next application is pre-filled.
+        setLocal((d) => ({
           ...d,
-          applications: [
-            { ...form, id: newId('app'), jobId, mine: true, status: 'Applied', appliedAt: Date.now() },
-            ...d.applications,
-          ],
-          // Remember what they typed so the next application is pre-filled.
           profile: {
             ...d.profile,
             name: form.name,
@@ -117,28 +300,44 @@ export function AppProvider({ children }) {
         }));
       },
       saveProfile(profile) {
-        setData((d) => ({ ...d, profile: { ...d.profile, ...profile } }));
+        setLocal((d) => ({ ...d, profile: { ...d.profile, ...profile } }));
       },
       toggleSaveJob(jobId) {
-        setData((d) => ({
+        setLocal((d) => ({
           ...d,
           savedJobs: d.savedJobs.includes(jobId) ? d.savedJobs.filter((id) => id !== jobId) : [...d.savedJobs, jobId],
         }));
       },
-      withdrawApplication(appId) {
-        setData((d) => ({ ...d, applications: d.applications.filter((a) => a.id !== appId) }));
+      async withdrawApplication(appId) {
+        const app = applications.find((a) => a.id === appId);
+        setApplications((as) => as.filter((a) => a.id !== appId));
+        if (app) setApplicantCounts((c) => ({ ...c, [app.jobId]: Math.max(0, (c[app.jobId] || 1) - 1) }));
+        const { error } = await supabase.from('applications').delete().eq('id', appId);
+        if (error) {
+          fail('Withdrawing the application', error);
+          refresh(userId);
+          return;
+        }
+        if (app && app.resume) supabase.storage.from(RESUME_BUCKET).remove([app.resume.path]);
       },
-      // "Delete my data": removes the candidate's profile, saved jobs and their own applications.
-      deleteMyData() {
-        setData((d) => ({
-          ...d,
-          profile: emptyProfile,
-          savedJobs: [],
-          applications: d.applications.filter((a) => !a.mine),
-        }));
+      // "Delete my data": removes the candidate's profile, saved jobs, their applications and resumes.
+      async deleteMyData() {
+        const mine = applications.filter((a) => a.mine);
+        setLocal({ profile: emptyProfile, savedJobs: [] });
+        setApplications((as) => as.filter((a) => !a.mine));
+        if (!supabase || !mine.length) return;
+        const { error } = await supabase.from('applications').delete().eq('user_id', userId);
+        if (error) {
+          fail('Deleting your applications', error);
+          refresh(userId);
+          return;
+        }
+        const paths = mine.filter((a) => a.resume).map((a) => a.resume.path);
+        if (paths.length) supabase.storage.from(RESUME_BUCKET).remove(paths);
+        refresh(userId);
       },
     }),
-    [data, ready, adminAuthed]
+    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, userId, refresh, ensureSession]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, StatusBadge } from '../../components/ui';
@@ -33,8 +34,15 @@ function Progress({ status }) {
 }
 
 export default function Applications() {
-  const { applications, jobs, withdrawApplication } = useApp();
+  const { applications, jobs, withdrawApplication, refresh } = useApp();
   const mine = applications.filter((a) => a.mine);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  }
 
   async function onWithdraw(app, jobTitle) {
     const ok = await confirm('Withdraw application?', `Your application for ${jobTitle} will be removed.`, 'Withdraw');
@@ -46,6 +54,8 @@ export default function Applications() {
       <FlatList
         data={mine}
         keyExtractor={(a) => a.id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32, flexGrow: 1 }}
         ListHeaderComponent={
           <View style={{ marginBottom: 4 }}>

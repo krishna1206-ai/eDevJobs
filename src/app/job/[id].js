@@ -8,7 +8,7 @@ import { timeAgo } from '../../utils';
 
 export default function JobDetail() {
   const { id } = useLocalSearchParams();
-  const { jobs, applications, savedJobs, toggleSaveJob } = useApp();
+  const { jobs, applications, applicantCounts, savedJobs, toggleSaveJob } = useApp();
   const job = jobs.find((j) => j.id === id);
 
   if (!job) {
@@ -21,7 +21,7 @@ export default function JobDetail() {
   }
 
   const myApp = applications.find((a) => a.mine && a.jobId === job.id);
-  const applicants = applications.filter((a) => a.jobId === job.id).length;
+  const applicants = applicantCounts[job.id] || 0;
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.card }}>

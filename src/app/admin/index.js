@@ -1,4 +1,5 @@
 import { Redirect, router, Stack } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Button, Card, StatusBadge, Tag } from '../../components/ui';
@@ -16,12 +17,19 @@ function Stat({ label, value }) {
 }
 
 export default function AdminDashboard() {
-  const { jobs, applications, adminAuthed, adminLogout } = useApp();
+  const { jobs, applications, adminAuthed, adminLogout, refresh } = useApp();
+  const [refreshing, setRefreshing] = useState(false);
   if (!adminAuthed) return <Redirect href="/admin/login" />;
 
-  function onLogout() {
-    adminLogout();
+  async function onLogout() {
     router.replace('/');
+    await adminLogout();
+  }
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
   }
 
   const openCount = jobs.filter((j) => j.open).length;
@@ -43,6 +51,8 @@ export default function AdminDashboard() {
       <FlatList
         data={jobs}
         keyExtractor={(j) => j.id}
+        refreshing={refreshing}
+        onRefresh={onRefresh}
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}
         ListHeaderComponent={
           <View style={{ gap: 16, marginBottom: 4 }}>
