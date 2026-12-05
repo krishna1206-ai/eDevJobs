@@ -33,7 +33,7 @@ const SECTIONS = [
     title: 'Your rights',
     body:
       'You can view and update your details in the Profile tab, cancel an application from My applications, ' +
-      'and delete all your data from Profile › Delete my data. For any other request, contact us at [PRIVACY CONTACT EMAIL].',
+      'and delete all your data from Profile › Delete my data. For any other request, contact us at webnovatechnologies902@gmail.com.',
   },
   {
     title: 'Terms of use',
