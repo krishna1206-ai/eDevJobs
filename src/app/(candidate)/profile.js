@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { confirm, notify } from '../../confirm';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccountCard } from '../../components/AccountCard';
 import { AppText, Avatar, Button, Card, Field, ResumeBox, Tag } from '../../components/ui';
 import { pickResume } from '../../pickResume';
 import { profileCompletion, useApp } from '../../store';
@@ -58,6 +59,7 @@ export default function Profile() {
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <AppText style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.3 }}>My profile</AppText>
+          <AccountCard />
 
           <Card style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
             <Avatar text={initials(form.name)} size={60} />

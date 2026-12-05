@@ -119,6 +119,74 @@ $$;
 grant execute on function public.job_applicant_counts() to anon, authenticated;
 
 -- ---------------------------------------------------------------------------
+-- Moving a guest's applications to their account when they sign in.
+-- While still a guest, the app asks for a one-time ticket. After signing in with
+-- the email code it redeems the ticket, which moves the guest's applications over.
+-- Tickets work once and expire after 30 minutes.
+-- ---------------------------------------------------------------------------
+create table if not exists public.transfer_tickets (
+  token uuid primary key default gen_random_uuid(),
+  from_user uuid not null references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.transfer_tickets enable row level security;
+-- No policies: only the two functions below touch this table.
+
+create or replace function public.create_transfer_ticket()
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  ticket uuid;
+begin
+  if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) is not true then
+    raise exception 'Only guests can create a transfer ticket';
+  end if;
+  delete from public.transfer_tickets where created_at < now() - interval '30 minutes';
+  insert into public.transfer_tickets (from_user) values (auth.uid()) returning token into ticket;
+  return ticket;
+end;
+$$;
+
+create or replace function public.redeem_transfer_ticket(ticket uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  guest uuid;
+  moved integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  delete from public.transfer_tickets
+  where token = ticket and created_at > now() - interval '30 minutes'
+  returning from_user into guest;
+  if guest is null or guest = auth.uid() then
+    return 0;
+  end if;
+  -- Skip jobs the account has already applied to (one application per job).
+  update public.applications a
+  set user_id = auth.uid()
+  where a.user_id = guest
+    and not exists (
+      select 1 from public.applications b where b.user_id = auth.uid() and b.job_id = a.job_id
+    );
+  get diagnostics moved = row_count;
+  return moved;
+end;
+$$;
+
+revoke execute on function public.create_transfer_ticket() from public, anon;
+revoke execute on function public.redeem_transfer_ticket(uuid) from public, anon;
+grant execute on function public.create_transfer_ticket() to authenticated;
+grant execute on function public.redeem_transfer_ticket(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------------
 -- Resume files: private bucket. Each candidate uploads into a folder named
 -- after their user id; they and admins can read it.
 -- ---------------------------------------------------------------------------

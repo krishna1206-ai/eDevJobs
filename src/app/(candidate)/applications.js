@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { AccountCard } from '../../components/AccountCard';
 import { AppText, Button, Card, StatusBadge } from '../../components/ui';
 import { confirm } from '../../confirm';
 import { useApp } from '../../store';
@@ -63,6 +64,9 @@ export default function Applications() {
             <AppText style={{ fontSize: 15, color: colors.muted, marginTop: 4 }}>
               Track where each application stands.
             </AppText>
+            <View style={{ marginTop: 14 }}>
+              <AccountCard guestOnly />
+            </View>
           </View>
         }
         ListEmptyComponent={

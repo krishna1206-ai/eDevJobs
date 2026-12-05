@@ -86,7 +86,11 @@ export function AppProvider({ children }) {
   const [applications, setApplications] = useState([]);
   const [applicantCounts, setApplicantCounts] = useState({});
   const [userId, setUserId] = useState(null);
+  // Email of a signed-in candidate or recruiter; '' while browsing as a guest (anonymous).
+  const [accountEmail, setAccountEmail] = useState('');
   const [adminAuthed, setAdminAuthed] = useState(false);
+  // One-time ticket that moves a guest's applications to the account they sign in to.
+  const transferTicket = useRef(null);
   // Without a server there is nothing to wait for.
   const [ready, setReady] = useState(!isSupabaseConfigured);
   const [backendError, setBackendError] = useState(
@@ -135,33 +139,47 @@ export function AppProvider({ children }) {
 
   // Every visitor gets a session: recruiters log in, candidates are signed in anonymously
   // so their applications are tied to them without creating an account.
+  // Returns the signed-in user (a guest gets an anonymous one).
   const ensureSession = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     if (data.session) {
       // Ask the server too: idle anonymous accounts are cleaned up after 30 days (supabase/cleanup.sql).
       const { data: check, error: checkErr } = await supabase.auth.getUser();
-      if (check && check.user) return check.user.id;
+      if (check && check.user) return check.user;
       if (checkErr && checkErr.status && checkErr.status < 500) await supabase.auth.signOut({ scope: 'local' });
-      else return data.session.user.id; // Offline or server trouble: keep the saved session.
+      else return data.session.user; // Offline or server trouble: keep the saved session.
     }
     const { data: anon, error } = await supabase.auth.signInAnonymously();
     if (error) throw error;
-    return anon.user.id;
+    return anon.user;
+  }, []);
+
+  const setUser = useCallback((user) => {
+    setUserId(user.id);
+    setAccountEmail(user.is_anonymous ? '' : user.email || '');
   }, []);
 
   useEffect(() => {
     if (!supabase) return;
     ensureSession()
-      .then((uid) => {
-        setUserId(uid);
-        return refresh(uid);
+      .then((user) => {
+        setUser(user);
+        return refresh(user.id);
       })
       .catch((e) => {
         console.warn('Starting session failed', e);
         setBackendError('Could not connect to the server. Please try again later.');
       })
       .finally(() => setReady(true));
-  }, [ensureSession, refresh]);
+  }, [ensureSession, refresh, setUser]);
+
+  // After signing out (recruiter or candidate), continue as a fresh guest.
+  const continueAsGuest = useCallback(async () => {
+    await supabase.auth.signOut();
+    const user = await ensureSession();
+    setUser(user);
+    await refresh(user.id);
+  }, [ensureSession, refresh, setUser]);
 
   const value = useMemo(
     () => ({
@@ -172,32 +190,62 @@ export function AppProvider({ children }) {
       ready,
       adminAuthed,
       backendError,
+      accountEmail,
       refresh: () => refresh(userId),
 
+      // Candidate sign-in with a one-time email code. Each returns an error message, or '' on success.
+      async sendLoginCode(email) {
+        if (!supabase) return 'The app is not connected to its server yet.';
+        const clean = email.trim().toLowerCase();
+        // A guest with applications gets a ticket so they move to the account after sign-in.
+        transferTicket.current = null;
+        if (!accountEmail && applications.some((a) => a.mine)) {
+          const { data: ticket } = await supabase.rpc('create_transfer_ticket');
+          transferTicket.current = ticket || null;
+        }
+        const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
+        if (!error) return '';
+        console.warn('Sending code failed', error);
+        if (error.status === 429) return 'Too many codes requested. Please wait a minute and try again.';
+        return 'Could not send the code. Please check the email address and try again.';
+      },
+      async verifyLoginCode(email, code) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: code.trim(),
+          type: 'email',
+        });
+        if (error) return 'That code is wrong or has expired. Check it, or send a new code.';
+        if (transferTicket.current) {
+          const { error: moveErr } = await supabase.rpc('redeem_transfer_ticket', { ticket: transferTicket.current });
+          if (moveErr) console.warn('Moving guest applications failed', moveErr);
+          transferTicket.current = null;
+        }
+        setUser(data.user);
+        await refresh(data.user.id);
+        return '';
+      },
+      async candidateSignOut() {
+        await continueAsGuest();
+      },
+
       // Admin
-      // Returns an error message, or '' on success.
       async adminLogin(email, password) {
         if (!supabase) return 'The app is not connected to its server yet.';
         const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) return 'Incorrect email or password. Please try again.';
         const { data: isAdmin } = await supabase.rpc('is_admin');
         if (!isAdmin) {
-          await supabase.auth.signOut();
-          const uid = await ensureSession();
-          setUserId(uid);
-          await refresh(uid);
+          await continueAsGuest();
           return 'This account does not have recruiter access.';
         }
-        setUserId(data.user.id);
+        setUser(data.user);
         await refresh(data.user.id);
         return '';
       },
       async adminLogout() {
         setAdminAuthed(false);
-        await supabase.auth.signOut();
-        const uid = await ensureSession();
-        setUserId(uid);
-        await refresh(uid);
+        await continueAsGuest();
       },
       async addJob(job) {
         const { data, error } = await supabase.from('jobs').insert(toJobRow(job)).select().single();
@@ -253,7 +301,7 @@ export function AppProvider({ children }) {
       // Uploads the resume and saves the application. Throws if either step fails.
       async apply(jobId, form) {
         if (!supabase) throw new Error('Not connected');
-        const uid = userId || (await ensureSession());
+        const uid = userId || (await ensureSession()).id;
         let resumeFields = { resume_path: null, resume_name: null, resume_size: null };
         if (form.resume) {
           const safeName = form.resume.name.replace(/[^\w.-]+/g, '_');
@@ -334,7 +382,7 @@ export function AppProvider({ children }) {
         refresh(userId);
       },
     }),
-    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, userId, refresh, ensureSession]
+    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, accountEmail, userId, refresh, ensureSession, setUser, continueAsGuest]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
