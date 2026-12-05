@@ -1,8 +1,11 @@
 import { RESUME_BUCKET, supabase, supabaseKey, supabaseUrl } from './supabase';
 
-// Phones: upload with a multipart form so React Native's networking reads the picked file
-// (file:// or content://) itself. Reading it in JavaScript is blocked by file permissions in
-// Expo Go, and supabase-js's own form handling needs FormData methods React Native lacks.
+// Phones: upload with a multipart form so React Native's own networking reads the picked file
+// (file:// or content://) from its path. Things that do not work here:
+// - reading the file in JavaScript (expo-file-system): denied by file permissions in Expo Go;
+// - supabase-js upload with FormData: it needs FormData methods React Native lacks;
+// - fetch: Expo SDK 58 replaces it with expo/fetch, which rejects { uri } form parts.
+// XMLHttpRequest still goes through React Native's networking, which supports { uri } parts.
 export async function uploadResume(path, resume) {
   const { data } = await supabase.auth.getSession();
   const token = data.session ? data.session.access_token : supabaseKey;
@@ -15,13 +18,19 @@ export async function uploadResume(path, resume) {
     type: resume.mimeType || 'application/pdf',
   });
 
-  const res = await fetch(`${supabaseUrl}/storage/v1/object/${RESUME_BUCKET}/${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, apikey: supabaseKey, 'x-upsert': 'false' },
-    body: form,
+  await new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${supabaseUrl}/storage/v1/object/${RESUME_BUCKET}/${path}`);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.setRequestHeader('apikey', supabaseKey);
+    xhr.setRequestHeader('x-upsert', 'false');
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else reject(new Error(`Resume upload failed (${xhr.status}): ${xhr.responseText}`));
+    };
+    xhr.onerror = () => reject(new Error('Resume upload failed: network error'));
+    xhr.ontimeout = () => reject(new Error('Resume upload failed: timed out'));
+    xhr.timeout = 60000;
+    xhr.send(form);
   });
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(`Resume upload failed (${res.status}): ${detail}`);
-  }
 }

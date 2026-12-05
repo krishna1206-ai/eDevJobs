@@ -83,7 +83,11 @@ export default function Apply() {
       if (e && e.code === '23505') {
         notify('Already applied', 'You have already applied for this job. You can track it in My applications.');
       } else {
-        notify('Could not send your application', 'Please check your connection and try again. If it still fails, pick your resume file again.');
+        const reason = e && e.message ? `\n\n(${String(e.message).slice(0, 160)})` : '';
+        notify(
+          'Could not send your application',
+          `Please check your connection and try again. If it still fails, pick your resume file again.${reason}`
+        );
         setEditing(true);
       }
       setSubmitting(false);
