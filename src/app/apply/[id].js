@@ -2,12 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, Card, Chip, Field, ResumeBox } from '../../components/ui';
+import { AppText, Avatar, Button, Card, Chip, Field, ResumeBox, Tag } from '../../components/ui';
 import { notify } from '../../confirm';
 import { pickResume } from '../../pickResume';
 import { useApp } from '../../store';
 import { colors } from '../../theme';
-import { splitList, validateCandidate } from '../../utils';
+import { initials, splitList, validateCandidate } from '../../utils';
 
 const MAX_ABOUT = 500;
 const PROMPTS = [
@@ -33,6 +33,8 @@ export default function Apply() {
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  // A complete profile gets a short summary to confirm; otherwise (or on "Edit details") the full form.
+  const [editing, setEditing] = useState(() => Object.keys(validateCandidate(form)).length > 0);
 
   if (!job) {
     return (
@@ -57,6 +59,8 @@ export default function Apply() {
     const e = validateCandidate(form);
     if (!consent) e.consent = 'Please agree to continue.';
     setErrors(e);
+    // Show the fields so any problem with the saved details can be fixed.
+    if (Object.keys(e).some((k) => k !== 'consent')) setEditing(true);
     return Object.keys(e).length === 0;
   }
 
@@ -79,7 +83,8 @@ export default function Apply() {
       if (e && e.code === '23505') {
         notify('Already applied', 'You have already applied for this job. You can track it in My applications.');
       } else {
-        notify('Could not send your application', 'Please check your connection and try again. If you changed your resume, pick the file again.');
+        notify('Could not send your application', 'Please check your connection and try again. If it still fails, pick your resume file again.');
+        setEditing(true);
       }
       setSubmitting(false);
     }
@@ -95,6 +100,8 @@ export default function Apply() {
             <AppText style={{ fontSize: 13, color: colors.muted }}>{job.type} · {job.location}</AppText>
           </View>
 
+          {editing ? (
+          <>
           <Card style={{ gap: 14 }}>
             <Field label="Full name" value={form.name} onChangeText={set('name')} placeholder="Your full name" autoComplete="name" error={errors.name} />
             <Field label="Email" value={form.email} onChangeText={set('email')} placeholder="you@email.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={errors.email} />
@@ -124,6 +131,10 @@ export default function Apply() {
             />
             <Field label="Key skills" value={form.skillsText} onChangeText={set('skillsText')} placeholder="React Native, JavaScript, Firebase" hint="Separate with commas" error={errors.skills} />
           </Card>
+          </>
+          ) : (
+            <Summary form={form} headline={profile.headline} onEdit={() => setEditing(true)} />
+          )}
 
           <Pressable onPress={() => setConsent((c) => !c)} style={s.consent} accessibilityRole="switch" accessibilityState={{ checked: consent }}>
             <Switch value={consent} onValueChange={setConsent} trackColor={{ true: colors.primary }} accessibilityLabel="Consent to data storage" />
@@ -137,6 +148,56 @@ export default function Apply() {
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+// The saved profile, shown for a quick check before a one-tap apply.
+function Summary({ form, headline, onEdit }) {
+  const skills = splitList(form.skillsText);
+  return (
+    <Card style={{ gap: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Avatar text={initials(form.name)} size={48} />
+        <View style={{ flex: 1 }}>
+          <AppText style={{ fontSize: 17, fontWeight: '800' }}>{form.name}</AppText>
+          {headline ? <AppText style={{ fontSize: 13, color: colors.muted }}>{headline}</AppText> : null}
+        </View>
+      </View>
+
+      <View style={{ gap: 8 }}>
+        <Row label="Email" value={form.email} />
+        <Row label="Phone" value={form.phone} />
+        {form.linkedin ? <Row label="LinkedIn" value={form.linkedin} /> : null}
+        <Row label="Resume" value={form.resume ? form.resume.name : 'Not added'} />
+      </View>
+
+      {skills.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {skills.map((sk, i) => (
+            <Tag key={`${i}-${sk}`} label={sk} variant="brand" />
+          ))}
+        </View>
+      ) : null}
+
+      <AppText style={{ fontSize: 14, lineHeight: 21, color: colors.text2 }} numberOfLines={3}>
+        {form.about}
+      </AppText>
+
+      <Pressable onPress={onEdit} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+        <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: 14 }}>Edit details for this job</AppText>
+      </Pressable>
+    </Card>
+  );
+}
+
+function Row({ label, value }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 12 }}>
+      <AppText style={{ width: 70, fontSize: 13, color: colors.muted }}>{label}</AppText>
+      <AppText style={{ flex: 1, fontSize: 14, fontWeight: '600' }} numberOfLines={1}>
+        {value}
+      </AppText>
+    </View>
   );
 }
 
