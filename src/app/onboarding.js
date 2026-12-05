@@ -79,7 +79,7 @@ export default function Onboarding() {
             <Field label="Skills" value={form.skillsText} onChangeText={set('skillsText')} placeholder="React Native, JavaScript, Firebase" hint="Separate with commas" error={errors.skills} />
             {skills.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {skills.map((sk) => <Tag key={sk} label={sk} variant="brand" />)}
+                {skills.map((sk, i) => <Tag key={`${i}-${sk}`} label={sk} variant="brand" />)}
               </View>
             ) : null}
             <Field label="Interests" value={form.interestsText} onChangeText={set('interestsText')} placeholder="Mobile apps, AI, Remote work" hint="Kinds of work you'd like to do" error={errors.interests} />

@@ -22,12 +22,18 @@ export function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// "React, Node.js , SQL" -> ['React', 'Node.js', 'SQL']
+// "React, Node.js , SQL, react" -> ['React', 'Node.js', 'SQL'] (repeats dropped, ignoring case)
 export function splitList(text) {
+  const seen = new Set();
   return text
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean);
+    .filter((s) => {
+      const k = s.toLowerCase();
+      if (!s || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
 }
 
 export const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());

@@ -95,7 +95,7 @@ export default function Profile() {
             <Field label="Skills" value={form.skillsText} onChangeText={set('skillsText')} placeholder="React Native, JavaScript, Firebase" hint="Separate with commas" error={errors.skills} />
             {preview.skills.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                {preview.skills.map((sk) => <Tag key={sk} label={sk} variant="brand" />)}
+                {preview.skills.map((sk, i) => <Tag key={`${i}-${sk}`} label={sk} variant="brand" />)}
               </View>
             ) : null}
             <Field label="Interests" value={form.interestsText} onChangeText={set('interestsText')} placeholder="Mobile apps, AI, Remote work" hint="Kinds of work you'd like to do, separated with commas" error={errors.interests} />

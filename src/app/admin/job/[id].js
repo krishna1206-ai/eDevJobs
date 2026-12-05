@@ -247,8 +247,8 @@ function ApplicantDetail({ app, onStatus, onOpenResume, onBack }) {
       {app.skills.length ? (
         <Section title="Skills">
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-            {app.skills.map((sk) => (
-              <Tag key={sk} label={sk} variant="brand" />
+            {app.skills.map((sk, i) => (
+              <Tag key={`${i}-${sk}`} label={sk} variant="brand" />
             ))}
           </View>
         </Section>

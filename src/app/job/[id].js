@@ -67,8 +67,8 @@ export default function JobDetail() {
           <View>
             <SectionTitle>What we're looking for</SectionTitle>
             <View style={{ gap: 10 }}>
-              {job.requirements.map((r) => (
-                <View key={r} style={{ flexDirection: 'row', gap: 10 }}>
+              {job.requirements.map((r, i) => (
+                <View key={`${i}-${r}`} style={{ flexDirection: 'row', gap: 10 }}>
                   <View style={s.bullet} />
                   <AppText style={[s.body, { flex: 1 }]}>{r}</AppText>
                 </View>
@@ -81,7 +81,7 @@ export default function JobDetail() {
           <View>
             <SectionTitle>Skills</SectionTitle>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {job.skills.map((sk) => <Tag key={sk} label={sk} variant="brand" />)}
+              {job.skills.map((sk, i) => <Tag key={`${i}-${sk}`} label={sk} variant="brand" />)}
             </View>
           </View>
         ) : null}
