@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { CANDIDATE_SIGN_IN } from '../../components/AccountCard';
 import { AppText, Button, SectionTitle, StatusBadge, Tag } from '../../components/ui';
 import { hasApplied, useApp } from '../../store';
 import { colors, radius } from '../../theme';
@@ -8,7 +9,7 @@ import { timeAgo } from '../../utils';
 
 export default function JobDetail() {
   const { id } = useLocalSearchParams();
-  const { jobs, applications, applicantCounts, savedJobs, toggleSaveJob } = useApp();
+  const { jobs, applications, applicantCounts, savedJobs, toggleSaveJob, accountEmail } = useApp();
   const job = jobs.find((j) => j.id === id);
 
   if (!job) {
@@ -102,7 +103,7 @@ export default function JobDetail() {
               accessibilityLabel={savedJobs.includes(job.id) ? 'Remove from saved jobs' : 'Save job for later'}
               style={{ width: 104 }}
             />
-            <Button title="Apply for this job" onPress={() => router.push(`/apply/${job.id}`)} style={{ flex: 1 }} />
+            <Button title="Apply for this job" onPress={() => router.push(applyHref(job.id, accountEmail))} style={{ flex: 1 }} />
           </View>
         ) : (
           <Button title="No longer accepting applications" disabled />
@@ -130,3 +131,10 @@ const s = StyleSheet.create({
   fact: { flex: 1, backgroundColor: colors.bg, borderRadius: radius.md, padding: 12 },
   footer: { padding: 16, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: colors.borderLight, backgroundColor: colors.card },
 });
+
+// Candidates need an account to apply: guests go to sign-in first, then straight on to the form.
+function applyHref(jobId, accountEmail) {
+  const apply = `/apply/${jobId}`;
+  if (!CANDIDATE_SIGN_IN || accountEmail) return apply;
+  return { pathname: '/sign-in', params: { next: apply } };
+}

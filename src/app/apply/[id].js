@@ -1,4 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { CANDIDATE_SIGN_IN } from '../../components/AccountCard';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,14 +17,24 @@ const PROMPTS = [
   { label: 'Availability', text: 'I can start ' },
 ];
 
+// Guests are sent to sign-in first (also when this page is opened from a link).
 export default function Apply() {
   const { id } = useLocalSearchParams();
-  const { jobs, profile, apply } = useApp();
+  const { accountEmail } = useApp();
+  if (CANDIDATE_SIGN_IN && !accountEmail) {
+    return <Redirect href={{ pathname: '/sign-in', params: { next: `/apply/${id}` } }} />;
+  }
+  return <ApplyForm />;
+}
+
+function ApplyForm() {
+  const { id } = useLocalSearchParams();
+  const { jobs, profile, apply, accountEmail } = useApp();
   const job = jobs.find((j) => j.id === id);
 
   const [form, setForm] = useState({
     name: profile.name,
-    email: profile.email,
+    email: profile.email || accountEmail,
     phone: profile.phone,
     linkedin: profile.linkedin,
     about: profile.about,

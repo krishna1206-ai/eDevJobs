@@ -181,6 +181,28 @@ export function AppProvider({ children }) {
     await refresh(user.id);
   }, [ensureSession, refresh, setUser]);
 
+  // A guest who already applied gets a one-time ticket, so those applications move to the account.
+  const prepareTransfer = useCallback(async () => {
+    transferTicket.current = null;
+    if (accountEmail || !applications.some((a) => a.mine)) return;
+    const { data: ticket, error } = await supabase.rpc('create_transfer_ticket');
+    if (error) console.warn('Could not prepare moving guest applications', error);
+    transferTicket.current = ticket || null;
+  }, [accountEmail, applications]);
+
+  const finishSignIn = useCallback(
+    async (user) => {
+      if (transferTicket.current) {
+        const { error } = await supabase.rpc('redeem_transfer_ticket', { ticket: transferTicket.current });
+        if (error) console.warn('Moving guest applications failed', error);
+        transferTicket.current = null;
+      }
+      setUser(user);
+      await refresh(user.id);
+    },
+    [refresh, setUser]
+  );
+
   const value = useMemo(
     () => ({
       ...local,
@@ -193,36 +215,35 @@ export function AppProvider({ children }) {
       accountEmail,
       refresh: () => refresh(userId),
 
-      // Candidate sign-in with a one-time email code. Each returns an error message, or '' on success.
-      async sendLoginCode(email) {
+      // Candidate accounts (email + password). Each returns an error message, or '' on success.
+      async candidateSignUp(email, password) {
         if (!supabase) return 'The app is not connected to its server yet.';
-        const clean = email.trim().toLowerCase();
-        // A guest with applications gets a ticket so they move to the account after sign-in.
-        transferTicket.current = null;
-        if (!accountEmail && applications.some((a) => a.mine)) {
-          const { data: ticket } = await supabase.rpc('create_transfer_ticket');
-          transferTicket.current = ticket || null;
+        await prepareTransfer();
+        const { data, error } = await supabase.auth.signUp({ email: email.trim().toLowerCase(), password });
+        if (error) {
+          console.warn('Sign up failed', error);
+          if (error.code === 'user_already_exists' || /already registered/i.test(error.message)) {
+            return 'An account with this email already exists. Choose "Sign in" instead.';
+          }
+          if (error.code === 'weak_password') return 'Please choose a stronger password (at least 8 characters).';
+          if (error.status === 429) return 'Too many attempts. Please wait a minute and try again.';
+          return 'Could not create your account. Please check your connection and try again.';
         }
-        const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
-        if (!error) return '';
-        console.warn('Sending code failed', error);
-        if (error.status === 429) return 'Too many codes requested. Please wait a minute and try again.';
-        return 'Could not send the code. Please check the email address and try again.';
+        // With "Confirm email" switched on in Supabase, sign-up waits for an email link instead.
+        if (!data.session) return 'Account created. Please confirm it from the email we sent, then sign in.';
+        await finishSignIn(data.user);
+        return '';
       },
-      async verifyLoginCode(email, code) {
-        const { data, error } = await supabase.auth.verifyOtp({
-          email: email.trim().toLowerCase(),
-          token: code.trim(),
-          type: 'email',
-        });
-        if (error) return 'That code is wrong or has expired. Check it, or send a new code.';
-        if (transferTicket.current) {
-          const { error: moveErr } = await supabase.rpc('redeem_transfer_ticket', { ticket: transferTicket.current });
-          if (moveErr) console.warn('Moving guest applications failed', moveErr);
-          transferTicket.current = null;
+      async candidateSignIn(email, password) {
+        if (!supabase) return 'The app is not connected to its server yet.';
+        await prepareTransfer();
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+        if (error) {
+          console.warn('Sign in failed', error);
+          if (error.status === 429) return 'Too many attempts. Please wait a minute and try again.';
+          return 'Incorrect email or password. Please try again.';
         }
-        setUser(data.user);
-        await refresh(data.user.id);
+        await finishSignIn(data.user);
         return '';
       },
       async candidateSignOut() {
@@ -382,7 +403,7 @@ export function AppProvider({ children }) {
         refresh(userId);
       },
     }),
-    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, accountEmail, userId, refresh, ensureSession, setUser, continueAsGuest]
+    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, accountEmail, userId, refresh, ensureSession, setUser, continueAsGuest, prepareTransfer, finishSignIn]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

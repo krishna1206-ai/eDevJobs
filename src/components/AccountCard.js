@@ -5,10 +5,10 @@ import { useApp } from '../store';
 import { colors } from '../theme';
 import { AppText, Card } from './ui';
 
-// Candidate sign-in with an email code. Off until Supabase can send the code emails:
-// custom SMTP (Authentication -> Emails) and {{ .Token }} in the "Magic link or OTP" and
-// "Confirm sign up" templates, plus supabase/schema.sql run once. Then set this to true.
-export const CANDIDATE_SIGN_IN = false;
+// Candidate accounts (email + password), asked for when applying.
+// Needs Supabase -> Authentication -> Sign In / Providers -> Email -> "Confirm email" switched off,
+// because the app does not send confirmation emails. Set to false to let guests apply without an account.
+export const CANDIDATE_SIGN_IN = true;
 
 // Shows who is signed in, or invites a guest to sign in so applications follow them to any device.
 export function AccountCard({ guestOnly = false }) {
@@ -48,13 +48,13 @@ export function AccountCard({ guestOnly = false }) {
   return (
     <Card
       onPress={() => router.push('/sign-in')}
-      accessibilityLabel="Sign in with your email to keep your applications on every device"
+      accessibilityLabel="Sign in or create an account to apply and keep your applications on every device"
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.tint, borderColor: colors.tint }}
     >
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText style={{ fontSize: 15, fontWeight: '700', color: colors.tintText }}>Sign in to keep your applications</AppText>
+        <AppText style={{ fontSize: 15, fontWeight: '700', color: colors.tintText }}>Sign in or create an account</AppText>
         <AppText style={{ fontSize: 13, color: colors.text2 }}>
-          Use your email to see them on any phone or browser.
+          Needed to apply. Your applications stay with you on any phone or browser.
         </AppText>
       </View>
       <AppText style={{ color: colors.primary, fontWeight: '800', fontSize: 14 }}>Sign in ›</AppText>
