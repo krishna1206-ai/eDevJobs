@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { notify } from './confirm';
 import { uploadResume } from './uploadResume';
 import { isSupabaseConfigured, RESUME_BUCKET, supabase } from './supabase';
@@ -74,6 +75,27 @@ function toApplication(r, userId) {
     status: r.status,
     appliedAt: Date.parse(r.applied_at),
   };
+}
+
+// Web: remembers a recruiter login for this browser tab only, so reloading the page keeps you
+// logged in but a new tab or visit asks for the password. Phones: a fresh app start never counts.
+const RECRUITER_TAB_KEY = 'edevjobs:recruiter-tab';
+function recruiterTabOpen() {
+  if (Platform.OS !== 'web') return false;
+  try {
+    return window.sessionStorage.getItem(RECRUITER_TAB_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+function markRecruiterTab(on) {
+  if (Platform.OS !== 'web') return;
+  try {
+    if (on) window.sessionStorage.setItem(RECRUITER_TAB_KEY, '1');
+    else window.sessionStorage.removeItem(RECRUITER_TAB_KEY);
+  } catch {
+    // Private browsing can block storage; the recruiter simply logs in again.
+  }
 }
 
 function fail(action, error) {
@@ -186,7 +208,16 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (!supabase) return;
     ensureSession()
-      .then((user) => {
+      .then(async (user) => {
+        // Recruiter logins last until the app (or browser tab) is closed: a saved recruiter
+        // session from an earlier visit is signed out, so the password is asked again.
+        if (!user.is_anonymous && !recruiterTabOpen()) {
+          const { data: isAdmin } = await supabase.rpc('is_admin');
+          if (isAdmin) {
+            await supabase.auth.signOut();
+            user = await ensureSession();
+          }
+        }
         setUser(user);
         return refresh(user.id);
       })
@@ -285,11 +316,13 @@ export function AppProvider({ children }) {
           await continueAsGuest();
           return 'This account does not have recruiter access.';
         }
+        markRecruiterTab(true);
         setUser(data.user);
         await refresh(data.user.id);
         return '';
       },
       async adminLogout() {
+        markRecruiterTab(false);
         setAdminAuthed(false);
         await continueAsGuest();
       },
