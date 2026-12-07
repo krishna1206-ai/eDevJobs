@@ -118,6 +118,38 @@ as $$
 $$;
 grant execute on function public.job_applicant_counts() to anon, authenticated;
 
+-- Registered candidates (not guests, not recruiters), for the recruiter dashboard's Users list.
+-- Account emails live in auth.users, which the app cannot read directly; this checks the
+-- caller is a recruiter first.
+create or replace function public.admin_list_users()
+returns table (
+  id uuid,
+  email text,
+  created_at timestamptz,
+  last_sign_in_at timestamptz,
+  applications bigint
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Recruiters only';
+  end if;
+  return query
+    select u.id, u.email::text, u.created_at, u.last_sign_in_at,
+      (select count(*) from public.applications a where a.user_id = u.id)
+    from auth.users u
+    where not coalesce(u.is_anonymous, false)
+      and not exists (select 1 from public.admins ad where ad.user_id = u.id)
+    order by u.created_at desc;
+end;
+$$;
+revoke execute on function public.admin_list_users() from public, anon;
+grant execute on function public.admin_list_users() to authenticated;
+
 -- ---------------------------------------------------------------------------
 -- Moving a guest's applications to their account when they sign in.
 -- While still a guest, the app asks for a one-time ticket. After signing in with

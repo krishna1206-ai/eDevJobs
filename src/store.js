@@ -62,6 +62,7 @@ function toApplication(r, userId) {
   return {
     id: r.id,
     jobId: r.job_id,
+    userId: r.user_id,
     mine: r.user_id === userId,
     name: r.name,
     email: r.email,
@@ -85,6 +86,8 @@ export function AppProvider({ children }) {
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [applicantCounts, setApplicantCounts] = useState({});
+  // Registered candidates, for recruiters (null when the list could not be loaded).
+  const [users, setUsers] = useState([]);
   const [userId, setUserId] = useState(null);
   // Email of a signed-in candidate or recruiter; '' while browsing as a guest (anonymous).
   const [accountEmail, setAccountEmail] = useState('');
@@ -135,6 +138,27 @@ export function AppProvider({ children }) {
     setApplications(appsRes.data.map((r) => toApplication(r, uid)));
     setApplicantCounts(Object.fromEntries(countsRes.data.map((c) => [c.job_id, Number(c.total)])));
     setAdminAuthed(Boolean(adminRes.data));
+
+    // Recruiters also get the list of registered candidates.
+    if (adminRes.data) {
+      const usersRes = await supabase.rpc('admin_list_users');
+      if (usersRes.error) {
+        console.warn('Loading users failed (run supabase/schema.sql again?)', usersRes.error);
+        setUsers(null);
+      } else {
+        setUsers(
+          usersRes.data.map((u) => ({
+            id: u.id,
+            email: u.email,
+            joinedAt: Date.parse(u.created_at),
+            lastSignInAt: u.last_sign_in_at ? Date.parse(u.last_sign_in_at) : null,
+            applications: Number(u.applications),
+          }))
+        );
+      }
+    } else {
+      setUsers([]);
+    }
   }, []);
 
   // Every visitor gets a session: recruiters log in, candidates are signed in anonymously
@@ -209,6 +233,7 @@ export function AppProvider({ children }) {
       jobs,
       applications,
       applicantCounts,
+      users,
       ready,
       adminAuthed,
       backendError,
@@ -403,7 +428,7 @@ export function AppProvider({ children }) {
         refresh(userId);
       },
     }),
-    [local, jobs, applications, applicantCounts, ready, adminAuthed, backendError, accountEmail, userId, refresh, ensureSession, setUser, continueAsGuest, prepareTransfer, finishSignIn]
+    [local, jobs, applications, applicantCounts, users, ready, adminAuthed, backendError, accountEmail, userId, refresh, ensureSession, setUser, continueAsGuest, prepareTransfer, finishSignIn]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

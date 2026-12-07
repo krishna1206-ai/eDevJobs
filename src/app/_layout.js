@@ -32,6 +32,7 @@ export default function RootLayout() {
         <Stack.Screen name="admin/login" options={{ title: 'Recruiter login' }} />
         <Stack.Screen name="admin/index" options={{ title: 'Admin dashboard' }} />
         <Stack.Screen name="admin/new-job" options={{ title: 'Post a job' }} />
+        <Stack.Screen name="admin/list" options={{ title: 'List' }} />
         <Stack.Screen name="admin/job/[id]" options={{ title: 'Applicants' }} />
       </Stack>
       <RouteLoader />

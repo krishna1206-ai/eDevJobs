@@ -7,17 +7,34 @@ import { useApp } from '../../store';
 import { colors, radius } from '../../theme';
 import { timeAgo } from '../../utils';
 
-function Stat({ label, value }) {
+// A number on the dashboard; tapping it opens the matching list (src/app/admin/list.js).
+function Stat({ label, value, type }) {
   return (
-    <View style={{ flex: 1, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderLight, padding: 14 }}>
+    <Pressable
+      onPress={() => router.push({ pathname: '/admin/list', params: { type } })}
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}. Show list`}
+      style={({ pressed }) => ({
+        flexGrow: 1,
+        flexBasis: 140,
+        backgroundColor: pressed ? colors.soft : colors.card,
+        borderRadius: radius.lg,
+        borderWidth: 1,
+        borderColor: colors.borderLight,
+        padding: 14,
+      })}
+    >
       <AppText style={{ fontSize: 24, fontWeight: '800', color: colors.primary }}>{value}</AppText>
-      <AppText style={{ fontSize: 12, color: colors.muted, marginTop: 2 }}>{label}</AppText>
-    </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+        <AppText style={{ fontSize: 12, color: colors.muted }}>{label}</AppText>
+        <AppText style={{ fontSize: 14, color: colors.placeholder, fontWeight: '700' }}>›</AppText>
+      </View>
+    </Pressable>
   );
 }
 
 export default function AdminDashboard() {
-  const { jobs, applications, adminAuthed, adminLogout, refresh } = useApp();
+  const { jobs, applications, users, adminAuthed, adminLogout, refresh } = useApp();
   const [refreshing, setRefreshing] = useState(false);
   if (!adminAuthed) return <Redirect href="/admin/login" />;
 
@@ -56,10 +73,11 @@ export default function AdminDashboard() {
         contentContainerStyle={{ padding: 20, gap: 12, paddingBottom: 32 }}
         ListHeaderComponent={
           <View style={{ gap: 16, marginBottom: 4 }}>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Stat label="Open jobs" value={openCount} />
-              <Stat label="Applicants" value={applications.length} />
-              <Stat label="Hired" value={hired} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <Stat label="Open jobs" value={openCount} type="open" />
+              <Stat label="Applicants" value={applications.length} type="applicants" />
+              <Stat label="Hired" value={hired} type="hired" />
+              <Stat label="Users" value={users ? users.length : '–'} type="users" />
             </View>
             <Button title="+ Post a new job" onPress={() => router.push('/admin/new-job')} />
             <AppText style={{ fontSize: 16, fontWeight: '700', marginTop: 4 }}>Job posts</AppText>

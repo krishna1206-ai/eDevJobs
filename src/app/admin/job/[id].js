@@ -14,10 +14,11 @@ const WIDE = 860;
 const STAGES = ['Applied', 'Shortlisted', 'Interview'];
 
 export default function JobApplicants() {
-  const { id } = useLocalSearchParams();
+  const { id, applicant } = useLocalSearchParams();
   const { jobs, applications, toggleJobOpen, setApplicationStatus, deleteJob, openResume, adminAuthed } = useApp();
   const { width } = useWindowDimensions();
-  const [selectedId, setSelectedId] = useState(null);
+  // Opened from the Applicants or Hired list with ?applicant=<id>: show that person straight away.
+  const [selectedId, setSelectedId] = useState(typeof applicant === 'string' ? applicant : null);
   const [filter, setFilter] = useState('All');
   if (!adminAuthed) return <Redirect href="/admin/login" />;
 
