@@ -7,7 +7,7 @@ import { colors, radius } from '../theme';
 import { initials } from '../utils';
 
 export default function Welcome() {
-  const { profile } = useApp();
+  const { profile, adminAuthed } = useApp();
   const name = profile.name.trim();
   const headline = profile.headline.trim();
   const skills = profile.skills;
@@ -77,7 +77,7 @@ export default function Welcome() {
           title="Find a job"
           onPress={() => (isProfileComplete(profile) ? router.replace('/jobs') : router.push('/onboarding'))}
         />
-        <Button title="I'm a recruiter (Admin)" variant="secondary" onPress={() => router.push('/admin')} />
+        <Button title="I'm a recruiter (Admin)" variant="secondary" onPress={() => router.push(adminAuthed ? '/admin' : '/admin/login')} />
         <AppText style={{ fontSize: 12, color: colors.muted, textAlign: 'center' }}>
           By continuing you agree to our{' '}
           <AppText style={{ fontSize: 12, color: colors.primary, fontWeight: '700' }} onPress={() => router.push('/privacy')}>
