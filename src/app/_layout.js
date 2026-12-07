@@ -29,6 +29,7 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" options={{ title: 'Your details' }} />
         <Stack.Screen name="privacy" options={{ title: 'Privacy Policy' }} />
         <Stack.Screen name="sign-in" options={{ title: 'Sign in' }} />
+        <Stack.Screen name="forgot-password" options={{ title: 'Reset password' }} />
         <Stack.Screen name="admin/login" options={{ title: 'Recruiter login' }} />
         <Stack.Screen name="admin/index" options={{ title: 'Admin dashboard' }} />
         <Stack.Screen name="admin/new-job" options={{ title: 'Post a job' }} />

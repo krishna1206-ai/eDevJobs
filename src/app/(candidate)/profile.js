@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { confirm, notify } from '../../confirm';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AccountCard } from '../../components/AccountCard';
@@ -56,7 +57,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           <AppText style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.3 }}>My profile</AppText>
           <AccountCard />
@@ -113,7 +114,7 @@ export default function Profile() {
             <MenuRow label="Delete my data" danger onPress={onDeleteData} last />
           </Card>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }

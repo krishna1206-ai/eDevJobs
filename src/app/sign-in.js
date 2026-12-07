@@ -1,7 +1,8 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardScreen } from '../components/KeyboardScreen';
 import { CANDIDATE_SIGN_IN } from '../components/AccountCard';
 import { AppText, Button, Card, Field, Logo } from '../components/ui';
 import { useApp } from '../store';
@@ -61,7 +62,7 @@ function SignInForm() {
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardScreen>
         <ScrollView
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 20, width: '100%', maxWidth: 480, alignSelf: 'center' }}
           keyboardShouldPersistTaps="handled"
@@ -130,11 +131,22 @@ function SignInForm() {
               onSubmitEditing={onSubmit}
               error={errors.password}
             />
-            <Pressable onPress={() => setShowPassword((v) => !v)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: -6 }}>
-              <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>
-                {showPassword ? 'Hide password' : 'Show password'}
-              </AppText>
-            </Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -6 }}>
+              <Pressable onPress={() => setShowPassword((v) => !v)} accessibilityRole="button" hitSlop={8}>
+                <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>
+                  {showPassword ? 'Hide password' : 'Show password'}
+                </AppText>
+              </Pressable>
+              {mode === 'signin' ? (
+                <Pressable
+                  onPress={() => router.push({ pathname: '/forgot-password', params: { next: target, email: email.trim() } })}
+                  accessibilityRole="button"
+                  hitSlop={8}
+                >
+                  <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>Forgot password?</AppText>
+                </Pressable>
+              ) : null}
+            </View>
 
             {errors.form ? <AppText style={{ color: colors.danger, fontSize: 13, lineHeight: 19 }}>{errors.form}</AppText> : null}
 
@@ -155,7 +167,7 @@ function SignInForm() {
             </AppText>
           </AppText>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }

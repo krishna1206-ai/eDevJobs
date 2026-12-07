@@ -1,7 +1,8 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { AppText, Button, Card, Chip, Field } from '../../components/ui';
 import { useApp } from '../../store';
 import { colors } from '../../theme';
@@ -76,7 +77,7 @@ export default function NewJob() {
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
       <Stack.Screen options={{ title: editing ? 'Edit job' : 'Post a job' }} />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }} keyboardVerticalOffset={100}>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           <Card style={{ gap: 14 }}>
             <Field label="Job title" value={form.title} onChangeText={set('title')} placeholder="e.g. React Native Developer" error={errors.title} />
@@ -123,7 +124,7 @@ export default function NewJob() {
           </AppText>
           <Button title={editing ? 'Save changes' : 'Publish job'} onPress={onPublish} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }

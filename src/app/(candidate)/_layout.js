@@ -6,6 +6,8 @@ export default function CandidateTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Hide the tab bar while typing so the keyboard has room above the form.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
         tabBarIconStyle: { display: 'none' },

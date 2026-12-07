@@ -306,6 +306,39 @@ export function AppProvider({ children }) {
         await continueAsGuest();
       },
 
+      // Forgot password: email a reset code, then set a new password with it.
+      // Needs custom SMTP and {{ .Token }} in Supabase's "Reset password" email template.
+      async requestPasswordReset(email) {
+        if (!supabase) return 'The app is not connected to its server yet.';
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+        if (!error) return '';
+        console.warn('Password reset email failed', error);
+        if (error.status === 429) return 'Too many requests. Please wait a minute and try again.';
+        return 'Could not send the reset code. Please check the email address and try again.';
+      },
+      // Returns { error, isRecruiter }. On success the user is signed in with the new password.
+      async resetPassword(email, code, newPassword) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          email: email.trim().toLowerCase(),
+          token: code.trim(),
+          type: 'recovery',
+        });
+        if (error) return { error: 'That code is wrong or has expired. Check it, or send a new code.' };
+        const { error: pwError } = await supabase.auth.updateUser({ password: newPassword });
+        if (pwError) {
+          console.warn('Setting new password failed', pwError);
+          await continueAsGuest();
+          if (pwError.code === 'weak_password') return { error: 'Please choose a stronger password (at least 8 characters).' };
+          if (pwError.code === 'same_password') return { error: 'Please choose a password different from your old one.' };
+          return { error: 'Could not save the new password. Please try again.' };
+        }
+        const { data: isRecruiter } = await supabase.rpc('is_admin');
+        if (isRecruiter) markRecruiterTab(true);
+        setUser(data.user);
+        await refresh(data.user.id);
+        return { error: '', isRecruiter: Boolean(isRecruiter) };
+      },
+
       // Admin
       async adminLogin(email, password) {
         if (!supabase) return 'The app is not connected to its server yet.';

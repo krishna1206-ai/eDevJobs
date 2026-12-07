@@ -1,7 +1,8 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { CANDIDATE_SIGN_IN } from '../../components/AccountCard';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Avatar, Button, Card, Chip, Field, ResumeBox, Tag } from '../../components/ui';
 import { notify } from '../../confirm';
@@ -107,7 +108,7 @@ function ApplyForm() {
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }} keyboardVerticalOffset={100}>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           <View>
             <AppText style={{ fontSize: 13, color: colors.muted }}>Applying for</AppText>
@@ -161,7 +162,7 @@ function ApplyForm() {
 
           <Button title={submitting ? 'Sending…' : 'Submit application'} onPress={onSubmit} disabled={submitting} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }

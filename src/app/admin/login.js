@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardScreen } from '../../components/KeyboardScreen';
 import { AppText, Button, Card, Field, Logo } from '../../components/ui';
 import { useApp } from '../../store';
 import { colors } from '../../theme';
@@ -28,7 +29,7 @@ export default function AdminLogin() {
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24, gap: 20 }} keyboardShouldPersistTaps="handled">
           <View style={{ alignItems: 'center', gap: 8 }}>
             <Logo size={32} />
@@ -61,10 +62,18 @@ export default function AdminLogin() {
               onSubmitEditing={onLogin}
               error={error}
             />
+            <Pressable
+              onPress={() => router.push({ pathname: '/forgot-password', params: { from: 'admin', email: email.trim() } })}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={{ alignSelf: 'flex-end', marginTop: -6 }}
+            >
+              <AppText style={{ color: colors.primary, fontWeight: '700', fontSize: 13 }}>Forgot password?</AppText>
+            </Pressable>
             <Button title={busy ? 'Logging in…' : 'Log in'} onPress={onLogin} disabled={busy || !email.trim() || !password} />
           </Card>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }

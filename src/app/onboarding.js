@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { KeyboardScreen } from '../components/KeyboardScreen';
 import { AppText, Button, Card, Field, ResumeBox, Tag } from '../components/ui';
 import { pickResume } from '../pickResume';
 import { useApp } from '../store';
@@ -55,7 +56,7 @@ export default function Onboarding() {
 
   return (
     <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }} keyboardVerticalOffset={100}>
+      <KeyboardScreen>
         <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           <View style={{ gap: 6 }}>
             <AppText style={{ fontSize: 26, fontWeight: '800', letterSpacing: -0.3 }}>Add your details</AppText>
@@ -104,7 +105,7 @@ export default function Onboarding() {
           {/* Lets candidates browse jobs first; the apply form still asks for their details. */}
           <Button title="Skip for now" variant="ghost" onPress={() => router.replace('/jobs')} />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardScreen>
     </SafeAreaView>
   );
 }
