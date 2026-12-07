@@ -1,8 +1,8 @@
 import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Avatar, Card, StatusBadge, Tag } from '../../components/ui';
+import { AppText, Avatar, Card, Chip, StatusBadge, Tag } from '../../components/ui';
 import { useApp } from '../../store';
 import { colors, font, radius } from '../../theme';
 import { formatDate, initials, timeAgo } from '../../utils';
@@ -13,17 +13,21 @@ import { formatDate, initials, timeAgo } from '../../utils';
 //   ?type=hired       hired applicants
 //   ?type=users       registered candidates
 const TITLES = { open: 'Open jobs', applicants: 'Applicants', hired: 'Hired', users: 'Users' };
+// Status chips on the Applicants list (Hired has its own card).
+const STATUS_FILTERS = ['All', 'Applied', 'Shortlisted', 'Interview'];
 
 export default function AdminList() {
   const { type = 'applicants', user } = useLocalSearchParams();
   const { jobs, applications, users, adminAuthed, refresh } = useApp();
   const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('All');
   const [refreshing, setRefreshing] = useState(false);
 
   const jobTitle = useMemo(() => Object.fromEntries(jobs.map((j) => [j.id, j.title])), [jobs]);
   const owner = type === 'applicants' && user && users ? users.find((u) => u.id === user) : null;
 
-  const items = useMemo(() => {
+  // Everything matching the search, before the status filter (so each chip can show its count).
+  const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     const has = (...fields) => !q || fields.join(' ').toLowerCase().includes(q);
     if (type === 'open') {
@@ -39,6 +43,9 @@ export default function AdminList() {
         has(a.name, a.email, a.phone, jobTitle[a.jobId] || '', a.skills.join(' '))
     );
   }, [type, user, query, jobs, applications, users, jobTitle]);
+
+  const showStatusFilter = type === 'applicants';
+  const items = showStatusFilter && status !== 'All' ? matches.filter((a) => a.status === status) : matches;
 
   if (!adminAuthed) return <Redirect href="/admin/login" />;
 
@@ -71,6 +78,14 @@ export default function AdminList() {
               autoCapitalize="none"
               style={[s.search, { fontFamily: font }]}
             />
+            {showStatusFilter ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                {STATUS_FILTERS.map((st) => {
+                  const n = st === 'All' ? matches.length : matches.filter((a) => a.status === st).length;
+                  return <Chip key={st} label={`${st} ${n}`} active={status === st} onPress={() => setStatus(st)} />;
+                })}
+              </ScrollView>
+            ) : null}
             <AppText style={{ fontSize: 14, fontWeight: '700', color: colors.muted }}>
               {items.length} {items.length === 1 ? 'result' : 'results'}
             </AppText>
