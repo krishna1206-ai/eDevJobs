@@ -5,9 +5,15 @@ import { useApp } from '../store';
 import { colors } from '../theme';
 import { AppText, Card } from './ui';
 
+// Candidate sign-in with an email code. Off until Supabase can send the code emails:
+// custom SMTP (Authentication -> Emails) and {{ .Token }} in the "Magic link or OTP" and
+// "Confirm sign up" templates, plus supabase/schema.sql run once. Then set this to true.
+export const CANDIDATE_SIGN_IN = false;
+
 // Shows who is signed in, or invites a guest to sign in so applications follow them to any device.
 export function AccountCard({ guestOnly = false }) {
   const { accountEmail, adminAuthed, candidateSignOut } = useApp();
+  if (!CANDIDATE_SIGN_IN) return null;
 
   async function onSignOut() {
     const ok = await confirm(

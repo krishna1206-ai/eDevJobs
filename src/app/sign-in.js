@@ -1,4 +1,5 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
+import { CANDIDATE_SIGN_IN } from '../components/AccountCard';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,11 @@ import { isEmail } from '../utils';
 // Candidate sign-in with a one-time code sent by email (no password).
 // Signing in keeps applications available on any phone or browser.
 export default function SignIn() {
+  if (!CANDIDATE_SIGN_IN) return <Redirect href="/jobs" />;
+  return <SignInForm />;
+}
+
+function SignInForm() {
   const { profile, sendLoginCode, verifyLoginCode } = useApp();
   const [email, setEmail] = useState(profile.email || '');
   const [code, setCode] = useState('');
