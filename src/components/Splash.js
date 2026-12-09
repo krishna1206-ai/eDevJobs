@@ -53,7 +53,7 @@ export function Splash() {
 
 const s = StyleSheet.create({
   root: { backgroundColor: colors.dark, alignItems: 'center', justifyContent: 'center', zIndex: 100 },
-  tagline: { color: '#E8DFD8', fontSize: 15, marginTop: 14, letterSpacing: 0.3 },
+  tagline: { color: colors.onDarkMuted, fontSize: 15, marginTop: 14, letterSpacing: 0.3 },
   footer: { position: 'absolute', bottom: 64, alignItems: 'center' },
   bar: { width: 64, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.15)', overflow: 'hidden' },
   barFill: { width: 28, height: 4, borderRadius: 2, backgroundColor: colors.brand },

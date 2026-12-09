@@ -7,7 +7,7 @@ export function AppText({ style, ...props }) {
   return <Text {...props} style={[{ fontFamily: font, color: colors.text }, style]} />;
 }
 
-// Text version of the eDev logo: orange "e" followed by "{dev}".
+// Text version of the eDev logo: accent-coloured "e" followed by "{dev}".
 export function Logo({ size = 28, light = false }) {
   return (
     <AppText
@@ -135,7 +135,7 @@ export function Card({ children, style, onPress, accessibilityLabel }) {
 const STATUS_COLORS = {
   Applied: { bg: colors.infoBg, fg: colors.info },
   Shortlisted: { bg: colors.warnBg, fg: colors.warn },
-  Interview: { bg: colors.tint, fg: colors.tintText },
+  Interview: { bg: colors.purpleBg, fg: colors.purple },
   Hired: { bg: colors.successBg, fg: colors.success },
   Rejected: { bg: colors.dangerBg, fg: colors.danger },
   Open: { bg: colors.successBg, fg: colors.success },
@@ -246,7 +246,7 @@ export const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: '#F3B49C',
+    borderColor: colors.tintStrong,
     backgroundColor: colors.card,
   },
   resumeIcon: {

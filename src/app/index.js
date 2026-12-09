@@ -22,8 +22,8 @@ export default function Welcome() {
       <ScrollView contentContainerStyle={s.content}>
         {/* The visitor's own profile card, in the style of the eDev website. Placeholders until they fill it in. */}
         <View style={s.cardStack}>
-          <View style={[s.cardBehind, { top: 0, left: 24, right: 24, backgroundColor: '#FDE3D8' }]} />
-          <View style={[s.cardBehind, { top: 12, left: 12, right: 12, backgroundColor: '#F9C6B2' }]} />
+          <View style={[s.cardBehind, { top: 0, left: 24, right: 24, backgroundColor: colors.tint }]} />
+          <View style={[s.cardBehind, { top: 12, left: 12, right: 12, backgroundColor: colors.tintStrong }]} />
           <Pressable
             onPress={() => router.push('/onboarding')}
             accessibilityRole="button"

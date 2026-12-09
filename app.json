@@ -14,7 +14,7 @@
     "android": {
       "package": "com.edev.jobs",
       "adaptiveIcon": {
-        "backgroundColor": "#2C251F",
+        "backgroundColor": "#0F172A",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -31,7 +31,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#2C251F"
+          "backgroundColor": "#0F172A"
         }
       ]
     ]
